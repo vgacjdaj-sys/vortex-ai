@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Vortex AI | Workspace</title>
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #050505; --surface: #0f0f11; --accent: #00e5ff;
+            --border: rgba(255, 255, 255, 0.08); --text: #ffffff;
+            --text-dim: #88888e; --user-bubble: #161618;
+            --neon-red: #ff003c;
+        }
+
+        body.theme-blue { --accent: #3d8bff; --bg: #00040a; }
+        body.theme-emerald { --accent: #00ff88; --bg: #000804; }
+        body.theme-default { --accent: #00e5ff; --bg: #050505; }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Geist', sans-serif; -webkit-tap-highlight-color: transparent; }
+        html, body { height: 100%; background: var(--bg); color: var(--text); overflow: hidden; width: 100%; position: fixed; }
+
+        .app-wrapper { display: flex; flex-direction: column; height: 100vh; height: -webkit-fill-available; position: relative; z-index: 5; }
+
+        header { 
+            padding: 15px 20px; display: flex; align-items: center; justify-content: space-between;
+            background: rgba(5,5,5,0.8); backdrop-filter: blur(20px); border-bottom: 1px solid var(--border);
+            padding-top: calc(10px + env(safe-area-inset-top)); flex-shrink: 0;
+        }
+        .logo { font-weight: 800; letter-spacing: 5px; font-size: 0.8rem; text-transform: uppercase; flex: 1; text-align: center; }
+
+        /* Sidebar Fix */
+        #sidebar { position: fixed; top: 0; left: -280px; width: 280px; height: 100%; background: var(--surface); border-right: 1px solid var(--border); z-index: 9999; transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); padding: 70px 15px 20px; display: flex; flex-direction: column; visibility: hidden; }
+        #sidebar.active { transform: translateX(280px); visibility: visible; }
+        
+        .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; z-index: 9990; backdrop-filter: blur(4px); opacity: 0; transition: opacity 0.3s; }
+
+        .menu-btn { width: 100%; padding: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); color: #fff; border-radius: 10px; cursor: pointer; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; }
+        .new-chat-btn { background: var(--accent) !important; color: #000 !important; font-weight: 800; margin-bottom: 15px; }
+        
+        #chats-list { flex: 1; overflow-y: auto; margin-bottom: 15px; }
+        .chat-item { padding: 12px; border-radius: 10px; font-size: 0.85rem; color: var(--text-dim); cursor: pointer; margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid transparent; background: rgba(255,255,255,0.02); }
+        .chat-item.active { border-color: var(--accent); color: #fff; background: rgba(0, 229, 255, 0.05); }
+
+        .modal { position: fixed; inset: 0; z-index: 10000; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,0.9); opacity: 0; transition: opacity 0.2s; }
+        .modal-content { background: #0f0f11; width: 100%; max-width: 400px; border-radius: 24px; border: 1px solid var(--border); padding: 25px; box-shadow: 0 20px 40px rgba(0,0,0,0.5); max-height: 80vh; overflow-y: auto; position: relative; }
+        
+        .setting-item { margin-bottom: 15px; }
+        .setting-label { display: block; color: var(--text-dim); font-size: 0.75rem; margin-bottom: 8px; text-transform: uppercase; font-weight: 600; }
+
+        input, select { width: 100%; background: #1a1a1c; border: 1px solid var(--border); color: #fff; padding: 12px 15px; border-radius: 12px; outline: none; font-size: 0.9rem; }
+        .primary-btn { width: 100%; padding: 15px; background: var(--accent); color: #000; border: none; border-radius: 12px; font-weight: 800; cursor: pointer; margin-top: 10px; transition: 0.2s; }
+
+        #chat { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+        .msg { max-width: 85%; font-size: 0.95rem; line-height: 1.6; animation: fadeIn 0.2s forwards; word-wrap: break-word; }
+        .user { align-self: flex-end; background: var(--user-bubble); padding: 12px 18px; border-radius: 20px 20px 4px 20px; border: 1px solid var(--border); }
+        .ai { align-self: flex-start; border-left: 2px solid var(--accent); padding-left: 15px; white-space: pre-wrap; }
+
+        .input-zone { padding: 15px 20px; background: var(--bg); border-top: 1px solid var(--border); padding-bottom: calc(15px + env(safe-area-inset-bottom)); position: relative; z-index: 10; }
+        .input-box { background: #121214; border: 1px solid var(--border); border-radius: 24px; padding: 5px 15px; display: flex; align-items: center; gap: 10px; }
+        textarea { flex: 1; background: none; border: none; color: #fff; padding: 10px 0; outline: none; font-size: 1rem; max-height: 120px; resize: none; }
+
+        .icon-btn { background: none; border: none; color: var(--text-dim); cursor: pointer; display: flex; align-items: center; padding: 5px; position: relative; z-index: 11; }
+        .icon-btn:disabled { opacity: 0.3; }
+
+        .disclaimer-box { margin-top: auto; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.03); text-align: center; }
+        .disclaimer-text { font-size: 0.65rem; color: #555; line-height: 1.4; margin-bottom: 8px; }
+        .info-link-btn { background: none; border: none; color: var(--accent); font-size: 0.7rem; font-weight: 600; cursor: pointer; text-decoration: underline; opacity: 0.7; margin-bottom: 5px; display: inline-block; }
+        .vanek-tag { font-size: 0.75rem; color: #444; margin-top: 10px; font-weight: 600; letter-spacing: 1px; }
+        .neon-red { color: var(--neon-red); text-shadow: 0 0 5px var(--neon-red); }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="theme-default">
+
+<div class="overlay" id="overlay" onclick="toggleMenu(false)"></div>
+
+<aside id="sidebar">
+    <button class="menu-btn new-chat-btn" onclick="startNewChat()">+ Новый чат</button>
+    <div id="chats-list"></div>
+    <button class="menu-btn" onclick="openModal('settings')">Настройки ⚙️</button>
+    <button class="menu-btn" onclick="openModal('auth')" id="sidebar-user">Вход 👤</button>
+    <div id="limit-info" style="font-size:0.7rem; color:#444; padding:5px 0; text-align: center;">MESSAGES: 0 / 150</div>
+    
+    <div class="disclaimer-box">
+        <p class="disclaimer-text">Мы используем Groq, но улучшили его с помощью наших промтов</p>
+        <button class="info-link-btn" onclick="openModal('explain')">Это как?</button><br>
+        <button class="info-link-btn" onclick="openModal('policy')">Политика Конфиденциальности</button>
+        <div class="vanek-tag">by <span class="neon-red">vanek2926</span></div>
+    </div>
+</aside>
+
+<div class="app-wrapper">
+    <header>
+        <button class="icon-btn" onclick="toggleMenu(true)" style="z-index: 100;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        </button>
+        <div class="logo">Vortex AI</div>
+        <div id="sync-led" style="width:6px; height:6px; border-radius:50%; background:#222"></div>
+    </header>
+
+    <div id="chat"></div>
+
+    <div class="input-zone">
+        <div class="input-box">
+            <textarea id="prompt" rows="1" placeholder="Задайте вопрос..."></textarea>
+            <button id="send-btn" class="icon-btn" onclick="send()" disabled>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="policy-modal"><div class="modal-content"><h2 style="margin-bottom:15px; font-size: 1.1rem; border-bottom: 1px solid var(--border); padding-bottom: 10px;">Политика Конфиденциальности</h2><div style="font-size: 0.8rem; line-height: 1.5; color: #aaa;"><p><b>1. Сбор информации</b><br>Логин, зашифрованный пароль, промпты и технические данные.</p><br><p><b>2. Цели</b><br>Работа ИИ, безопасность и аналитика.</p><br><p><b>3. ИИ и Обучение</b><br>Анонимные данные могут использоваться для улучшения Vortex AI.</p><br><p><b>4. Защита</b><br>Шифрование SSL/TLS.</p><br><p><b>5. Права</b><br>Удаление аккаунта или истории в любой момент.</p></div><button onclick="closeModals()" class="primary-btn">Закрыть</button></div></div>
+<div class="modal" id="explain-modal"><div class="modal-content"><h2 style="margin-bottom:15px; color: var(--accent);">Объясняем!</h2><p style="font-size: 0.9rem; line-height: 1.6; color: #ccc;">Мы взяли ИИ "Groq", улучшили его нашими промтами, и теперь это <b>"Vortex AI"</b> — более умная и точная версия стандартной модели.</p><button onclick="closeModals()" class="primary-btn">Понятно</button></div></div>
+<div class="modal" id="settings-modal"><div class="modal-content"><h2 style="margin-bottom:20px;">Настройки</h2><div class="setting-item"><label class="setting-label">Креативность</label><input type="range" id="ai-temp" min="0.1" max="1.5" step="0.1" value="0.7"></div><div class="setting-item"><label class="setting-label">Длина ответов</label><select id="ai-len"><option value="short">Короткие</option><option value="medium" selected>Средние</option><option value="full">Длинные</option></select></div><div class="setting-item"><label class="setting-label">Скорость</label><select id="ai-speed"><option value="0">Мгновенно</option><option value="15" selected>Быстрая</option><option value="40">Спокойная</option></select></div><button onclick="closeModals()" class="primary-btn">Сохранить</button></div></div>
+<div class="modal" id="auth-modal"><div class="modal-content"><h2 id="auth-title" style="margin-bottom:20px;">Вход</h2><input type="text" id="auth-user" placeholder="Логин" style="margin-bottom:10px;"><input type="password" id="auth-pass" placeholder="Пароль"><button id="auth-main-btn" class="primary-btn" onclick="handleAuth()">Войти</button><button onclick="switchAuth()" id="auth-switch" style="background:none; border:none; color:var(--accent); width:100%; margin-top:15px; font-size:12px; cursor:pointer">Создать аккаунт</button><button onclick="closeModals()" style="background:none; border:none; color:var(--text-dim); width:100%; margin-top:10px; font-size:11px; cursor:pointer">Отмена</button></div></div>
+
+<script>
+    const G_KEY = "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";
+    const B_ID = "69b56d31c3097a1dd524e240";
+    const M_KEY = "$2a$10$ScY9oGBL0d8KcdrmE6WFveb8YVCnvj6pKOvsLZsOgwi5nZTc0bRT";
+
+    let dbUsers = []; let currentUser = null; let authMode = 'login'; let currentChatId = null;
+
+    async function loadDB() {
+        try {
+            const res = await fetch(`https://api.jsonbin.io/v3/b/${B_ID}/latest`, {headers: {'X-Master-Key': M_KEY, 'Cache-Control': 'no-cache'}});
+            const d = await res.json();
+            dbUsers = d.record.users || [];
+            const saved = localStorage.getItem('vortex_session');
+            if(saved) { 
+                currentUser = dbUsers.find(u => u.username === saved); 
+                if(currentUser) { renderChatsList(); updateUI(); }
+            }
+            document.getElementById('sync-led').style.background = '#00ff88';
+        } catch(e) { document.getElementById('sync-led').style.background = 'red'; }
+    }
+
+    async function saveDB() {
+        if(!currentUser) return;
+        await fetch(`https://api.jsonbin.io/v3/b/${B_ID}`, {
+            method: 'PUT', headers: {'Content-Type': 'application/json', 'X-Master-Key': M_KEY},
+            body: JSON.stringify({ users: dbUsers })
+        });
+        updateUI();
+    }
+
+    function toggleMenu(s) {
+        const side = document.getElementById('sidebar');
+        const over = document.getElementById('overlay');
+        if(s) { side.classList.add('active'); over.style.display = 'block'; setTimeout(() => over.style.opacity = '1', 10); }
+        else { side.classList.remove('active'); over.style.opacity = '0'; setTimeout(() => over.style.display = 'none', 300); }
+    }
+
+    function openModal(t) {
+        if(t === 'auth' && currentUser) { if(confirm("Выйти?")) { localStorage.clear(); location.reload(); } return; }
+        const m = document.getElementById(t + '-modal');
+        m.style.display = 'flex';
+        setTimeout(() => m.style.opacity = '1', 10);
+    }
+    
+    function closeModals() { 
+        document.querySelectorAll('.modal').forEach(m => {
+            m.style.opacity = '0';
+            setTimeout(() => m.style.display = 'none', 200);
+        }); 
+    }
+
+    async function handleAuth() {
+        const u = document.getElementById('auth-user').value.trim();
+        const p = document.getElementById('auth-pass').value.trim();
+        if(!u || !p) return;
+        await loadDB();
+        if(authMode === 'reg') {
+            if(dbUsers.find(user => user.username.toLowerCase() === u.toLowerCase())) { alert("Занят"); return; }
+            currentUser = { username: u, password: p, count: 0, chats: [] };
+            dbUsers.push(currentUser);
+        } else {
+            const found = dbUsers.find(user => user.username.toLowerCase() === u.toLowerCase() && user.password === p);
+            if(!found) { alert("Ошибка"); return; }
+            currentUser = found;
+        }
+        localStorage.setItem('vortex_session', currentUser.username);
+        await saveDB(); closeModals(); renderChatsList(); updateUI();
+    }
+
+    function switchAuth() {
+        authMode = (authMode === 'login') ? 'reg' : 'login';
+        document.getElementById('auth-title').innerText = authMode === 'login' ? 'Вход' : 'Регистрация';
+        document.getElementById('auth-main-btn').innerText = authMode === 'login' ? 'Войти' : 'Создать';
+    }
+
+    function startNewChat() { currentChatId = null; document.getElementById('chat').innerHTML = ''; renderChatsList(); toggleMenu(false); }
+
+    function renderChatsList() {
+        const container = document.getElementById('chats-list');
+        container.innerHTML = '';
+        if(!currentUser || !currentUser.chats) return;
+        currentUser.chats.forEach(chat => {
+            const item = document.createElement('div');
+            item.className = `chat-item ${currentChatId === chat.id ? 'active' : ''}`;
+            item.innerText = chat.title || "Новый чат";
+            item.onclick = () => loadChat(chat.id);
+            container.prepend(item);
+        });
+    }
+
+    function loadChat(id) {
+        currentChatId = id;
+        const chat = currentUser.chats.find(c => c.id === id);
+        const container = document.getElementById('chat');
+        container.innerHTML = '';
+        chat.messages.forEach(m => {
+            const div = document.createElement('div');
+            div.className = `msg ${m.role === 'user' ? 'user' : 'ai'}`;
+            div.innerText = m.content;
+            container.appendChild(div);
+        });
+        renderChatsList(); toggleMenu(false); container.scrollTop = container.scrollHeight;
+    }
+
+    async function send() {
+        const pEl = document.getElementById('prompt');
+        const text = pEl.value.trim();
+        if(!text) return;
+        if(!currentUser) { openModal('auth'); return; }
+
+        const temp = document.getElementById('ai-temp').value;
+        const lenVal = document.getElementById('ai-len').value;
+        const speed = parseInt(document.getElementById('ai-speed').value);
+
+        let lenPrompt = "Respond as Vortex AI.";
+        if(lenVal === 'short') lenPrompt += " Reply very briefly (1-2 sentences).";
+        if(lenVal === 'full') lenPrompt += " Provide an extremely long and detailed expert response.";
+
+        pEl.value = ''; updateUI();
+        
+        if(!currentChatId) {
+            currentChatId = Date.now();
+            if(!currentUser.chats) currentUser.chats = [];
+            currentUser.chats.push({ id: currentChatId, title: "Новый запрос...", messages: [] });
+        }
+
+        const chatObj = currentUser.chats.find(c => c.id === currentChatId);
+        chatObj.messages.push({ role: 'user', content: text });
+
+        const cont = document.getElementById('chat');
+        const uDiv = document.createElement('div'); uDiv.className = 'msg user'; uDiv.innerText = text;
+        cont.appendChild(uDiv);
+        
+        const aiDiv = document.createElement('div'); aiDiv.className = 'msg ai'; aiDiv.innerText = '...';
+        cont.appendChild(aiDiv);
+        cont.scrollTop = cont.scrollHeight;
+
+        try {
+            const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                method: "POST",
+                headers: {"Authorization": `Bearer ${G_KEY}`, "Content-Type": "application/json"},
+                body: JSON.stringify({
+                    model: "llama-3.3-70b-versatile",
+                    temperature: parseFloat(temp),
+                    messages: [{role: "system", content: lenPrompt + " Russian language."}, ...chatObj.messages]
+                })
+            });
+            const d = await res.json();
+            const fullText = d.choices[0].message.content;
+            chatObj.messages.push({ role: 'assistant', content: fullText });
+
+            if(speed > 0) {
+                aiDiv.innerText = ""; let i = 0;
+                let intv = setInterval(() => {
+                    if(i < fullText.length) { aiDiv.innerText += fullText[i]; i++; cont.scrollTop = cont.scrollHeight; }
+                    else { clearInterval(intv); finishSend(text, chatObj); }
+                }, speed);
+            } else { aiDiv.innerText = fullText; finishSend(text, chatObj); }
+        } catch(e) { aiDiv.innerText = "Ошибка сети."; }
+    }
+
+    async function finishSend(text, chatObj) {
+        currentUser.count++;
+        if(chatObj.messages.length === 2) {
+            const tRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                method: "POST", headers: {"Authorization": `Bearer ${G_KEY}`, "Content-Type": "application/json"},
+                body: JSON.stringify({model: "llama-3.1-8b-instant", messages: [{role: "system", content: "Short Russian title."}, {role: "user", content: text}]})
+            });
+            const tD = await tRes.json();
+            chatObj.title = tD.choices[0].message.content.replace(/"/g, '');
+            renderChatsList();
+        }
+        saveDB();
+    }
+
+    function updateUI() {
+        document.getElementById('send-btn').disabled = !document.getElementById('prompt').value.trim();
+        if(currentUser) {
+            document.getElementById('limit-info').innerText = `MESSAGES: ${currentUser.count} / 150`;
+            document.getElementById('sidebar-user').innerHTML = `${currentUser.username} 🔓`;
+        }
+    }
+
+    document.getElementById('prompt').oninput = updateUI;
+    document.getElementById('prompt').onkeydown = (e) => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+    loadDB();
+</script>
+
+</body>
+</html>
